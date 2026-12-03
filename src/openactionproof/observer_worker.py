@@ -34,10 +34,14 @@ def _unique_object(pairs):
     return result
 
 
+def _reject_constant(value):
+    raise ValueError("non-standard JSON constant")
+
+
 def _decode(data: bytes):
     if len(data) > MAX_MESSAGE:
         raise ValueError("message too large")
-    return json.loads(data, object_pairs_hook=_unique_object)
+    return json.loads(data, object_pairs_hook=_unique_object, parse_constant=_reject_constant)
 
 
 def read_authenticated(path: Path, key: bytes, task_id: str, expected: str,

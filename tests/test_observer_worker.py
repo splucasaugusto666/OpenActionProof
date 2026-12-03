@@ -15,7 +15,7 @@ from unittest.mock import patch
 from openactionproof.core import canonical, sha256
 from openactionproof.durable_replay import DurableReplayGuard
 from openactionproof.observer import ObservationRequest
-from openactionproof.observer_worker import read_authenticated
+from openactionproof.observer_worker import _decode, read_authenticated
 from openactionproof.verified_observation import assess_authenticated_pair, authenticate
 
 
@@ -86,6 +86,12 @@ class WorkerTests(unittest.TestCase):
         for data in (b"not json", b'{"a":1,"a":2}', b"x"*65537, b"{}"):
             with patch("openactionproof.observer_worker.subprocess.run", return_value=subprocess.CompletedProcess([], 0, data)):
                 self.assertIsNone(self.read(self.request()))
+
+    def test_decoder_rejects_nonstandard_constants(self):
+        for value in (b"NaN", b"Infinity", b"-Infinity"):
+            with self.assertRaises(ValueError):
+                _decode(b'{"value":' + value + b'}')
+        self.assertEqual(_decode(b'{"value":1}'), {"value": 1})
 
     def test_worker_bad_payload_does_not_log_secret(self):
         req = self.request()

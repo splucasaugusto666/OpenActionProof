@@ -102,7 +102,10 @@ class SQLiteObserver:
         if not request.not_before_ns <= started <= request.deadline_ns:
             raise ValueError("observation window unavailable")
         with closing(sqlite3.connect(self.path.as_uri() + "?mode=ro", uri=True, timeout=2)) as conn:
-            row = conn.execute("SELECT revision, value FROM resource_state WHERE resource=?", (request.resource,)).fetchone()
+            rows = conn.execute("SELECT revision, value FROM resource_state WHERE resource=? LIMIT 2", (request.resource,)).fetchall()
+        if len(rows) != 1:
+            raise ValueError("resource not uniquely observable")
+        row = rows[0]
         if row is None or type(row[0]) is not int or row[0] < 0 or not isinstance(row[1], str):
             raise ValueError("resource not observable")
         finished = time.time_ns()

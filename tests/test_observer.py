@@ -75,6 +75,19 @@ class ObserverTests(unittest.TestCase):
             self.assertEqual(after.state_sha256, self.expected)
             self.assertNotEqual(before.challenge, after.challenge)
 
+    def test_duplicate_resource_rows_are_rejected(self):
+        with TemporaryDirectory() as tmp:
+            db = Path(tmp) / "duplicate.db"
+            with closing(sqlite3.connect(db)) as conn:
+                conn.execute("CREATE TABLE resource_state(resource TEXT, revision INTEGER, value TEXT)")
+                conn.executemany("INSERT INTO resource_state VALUES (?, ?, ?)",
+                                 [("target", 0, "old"), ("target", 1, "new")])
+                conn.commit()
+            start = time.time_ns()
+            req = ObservationRequest("observer", "target", "a"*64, start, start+5_000_000_000)
+            with self.assertRaisesRegex(ValueError, "not uniquely observable"):
+                SQLiteObserver(db, "observer").observe(req)
+
     def test_read_only_missing_db(self):
         with TemporaryDirectory() as tmp:
             db = Path(tmp) / "missing.db"
